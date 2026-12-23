@@ -20,7 +20,7 @@ begin
   end loop;
 end $$;
 
-do $
+do $peh$
 declare
   v_statuses text[];
 begin
@@ -37,7 +37,7 @@ begin
     'alter table public.peh_payments add constraint peh_payments_status_check check (payment_status = any (%L::text[]))',
     v_statuses::text
   );
-end $;
+end $peh$;
 
 -- A client may only create a payment for their own order, and the quoted
 -- amount/currency are copied from the order, not trusted from the browser.
