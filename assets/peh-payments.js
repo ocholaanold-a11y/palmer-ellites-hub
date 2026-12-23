@@ -108,18 +108,15 @@
                 const { error: uploadError } = await supabase.storage.from("peh-order-files").upload(proofPath, file, { contentType: file.type, upsert: false });
                 if (uploadError) throw uploadError;
               }
-              const payload = {
-                order_id: order.id, user_id: currentUser.id,
-                payment_method: method.payment_method,
-                payment_amount: Number(order.quote_amount), currency: order.requested_currency,
-                quoted_amount: Number(order.quote_amount), quoted_currency: order.requested_currency,
-                payment_reference: refInput.value.trim() || null,
-                proof_file_path: proofPath, payment_status: "submitted"
-              };
-              const { error: insertError } = await supabase.from("peh_payments").insert(payload);
-              if (insertError) {
+              const { error: submitError } = await supabase.rpc("peh_submit_payment", {
+                p_order_id: order.id,
+                p_payment_method: method.payment_method,
+                p_payment_reference: refInput.value.trim() || null,
+                p_proof_file_path: proofPath
+              });
+              if (submitError) {
                 if (proofPath) await supabase.storage.from("peh-order-files").remove([proofPath]);
-                throw insertError;
+                throw submitError;
               }
               message(status, "Your payment details have been submitted. PEH will verify receipt before work begins.");
               await loadClientPayments();
@@ -167,11 +164,10 @@
       approve.addEventListener("click", async () => {
         if (!confirm("Confirm that the funds have arrived in the PEH receiving account and match this order?")) return;
         approve.disabled = reject.disabled = true;
-        const { data: authData } = await supabase.auth.getUser();
-        const { error: updateError } = await supabase.from("peh_payments").update({ payment_status: "verified", verified_by: authData.user.id, verified_at: new Date().toISOString(), admin_notes: notes.value.trim() || null }).eq("id", p.id).eq("payment_status", "submitted");
-        if (updateError) { message(status, "Verification failed: " + updateError.message, true); approve.disabled = reject.disabled = false; return; }
-        const { error: orderError } = await supabase.from("orders").update({ status: "paid" }).eq("id", p.order_id);
-        if (orderError) { message(status, "Payment was verified, but the order status could not be updated. Please reconcile order " + p.order_id + ": " + orderError.message, true); return; }
+        const { error: reviewError } = await supabase.rpc("peh_admin_review_payment", {
+          p_payment_id: p.id, p_decision: "verified", p_admin_notes: notes.value.trim() || null
+        });
+        if (reviewError) { message(status, "Verification failed: " + reviewError.message, true); approve.disabled = reject.disabled = false; return; }
         message(status, "Payment verified and order marked paid.");
         await loadAdminPayments();
         if (typeof loadAdmin === "function") await loadAdmin();
@@ -180,9 +176,10 @@
         const reason = notes.value.trim();
         if (!reason) return message(status, "Enter a reason before rejecting this submission.", true);
         approve.disabled = reject.disabled = true;
-        const { data: authData } = await supabase.auth.getUser();
-        const { error: updateError } = await supabase.from("peh_payments").update({ payment_status: "rejected", verified_by: authData.user.id, verified_at: new Date().toISOString(), admin_notes: reason }).eq("id", p.id).eq("payment_status", "submitted");
-        if (updateError) { message(status, "Rejection failed: " + updateError.message, true); approve.disabled = reject.disabled = false; return; }
+        const { error: reviewError } = await supabase.rpc("peh_admin_review_payment", {
+          p_payment_id: p.id, p_decision: "rejected", p_admin_notes: reason
+        });
+        if (reviewError) { message(status, "Rejection failed: " + reviewError.message, true); approve.disabled = reject.disabled = false; return; }
         message(status, "Payment submission rejected.");
         await loadAdminPayments();
       });
@@ -195,7 +192,12 @@
     if (typeof supabase === "undefined" || !supabase) return;
     const { data: { user } } = await supabase.auth.getUser();
     currentUser = user || null;
-    if (currentUser) await loadClientPayments();
+    currentAdmin = false;
+    if (currentUser) {
+      const { data: adminRow } = await supabase.from("peh_admins").select("user_id").eq("user_id", currentUser.id).maybeSingle();
+      currentAdmin = Boolean(adminRow);
+      await loadClientPayments();
+    }
     if (currentAdmin) await loadAdminPayments();
   }
   function init() {
