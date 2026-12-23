@@ -6,6 +6,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   let currentUser = null;
+  const APPROVED_PAYMENT_METHODS = ["sepa_transfer", "wise_bank_transfer"];
   let settings = [];
   let busy = false;
 
@@ -51,7 +52,7 @@
       host.replaceChildren(node("p", { class: "form-status feedback-error" }, "Payment information could not be loaded. Please contact PEH support."));
       return;
     }
-    settings = methods || [];
+    settings = (methods || []).filter(m => APPROVED_PAYMENT_METHODS.includes(m.payment_method));
     host.replaceChildren();
     if (!orders?.length) {
       host.append(node("p", {}, "There are no quotations awaiting payment. When PEH issues a quotation, the payment options will appear here."));
@@ -64,13 +65,13 @@
         const existing = (payments || []).filter(p => p.order_id === order.id);
         existing.forEach(p => card.append(node("p", { class: "muted" }, "Payment submitted: " + p.payment_method + " · " + p.payment_status)));
         if (!existing.some(p => ["submitted", "pending", "verified"].includes(p.payment_status))) {
-          if (!(methods || []).some(m => !Array.isArray(m.supported_currencies) || m.supported_currencies.length === 0 || m.supported_currencies.includes(order.requested_currency))) {
+          if (!settings.some(m => !Array.isArray(m.supported_currencies) || m.supported_currencies.length === 0 || m.supported_currencies.includes(order.requested_currency))) {
             card.append(node("p", { class: "form-status feedback-error" }, "No enabled PEH payment method currently supports " + order.requested_currency + ". Please contact PEH administration."));
             host.append(card);
             return;
           }
           const form = node("form", { class: "peh-payment-form" });
-          const eligibleMethods = (methods || []).filter(m =>
+          const eligibleMethods = settings.filter(m =>
             !Array.isArray(m.supported_currencies) || m.supported_currencies.length === 0 ||
             m.supported_currencies.includes(order.requested_currency)
           );
@@ -201,7 +202,7 @@
     if (typeof supabase === "undefined" || !supabase || !currentAdmin) return;
     const host = $("pehAdminPaymentSettings");
     if (!host) return;
-    const { data: rows, error } = await supabase.from("peh_payment_settings").select("payment_method,enabled,display_name,instructions,account_holder,bank_name,iban,bic_swift,payment_link_url,supported_currencies").order("display_name");
+    const { data: rows, error } = await supabase.from("peh_payment_settings").select("payment_method,enabled,display_name,instructions,account_holder,bank_name,iban,bic_swift,payment_link_url,supported_currencies").in("payment_method", APPROVED_PAYMENT_METHODS).order("display_name");
     if (error) { host.textContent = "Unable to load payment settings: " + error.message; return; }
     host.replaceChildren();
     (rows || []).forEach(row => {
