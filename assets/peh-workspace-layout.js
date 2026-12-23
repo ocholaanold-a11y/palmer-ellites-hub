@@ -96,7 +96,8 @@
       {id:"pehAdminDelivery",icon:"📦",title:"Documents & delivery",caption:"Review, approve and send files"},
       {id:"pehAdminWriters",icon:"👥",title:"Writer management",caption:"Profiles, accounts and access"},
       {id:"pehAdminMessages",icon:"💬",title:"Order conversations",caption:"Respond to clients and writers"},
-      {id:"pehAdminSafety",icon:"🛡️",title:"Safety & reports",caption:"Investigate misconduct"}
+      {id:"pehAdminSafety",icon:"🛡️",title:"Safety & reports",caption:"Investigate misconduct"},
+      {id:"pehAdminPaymentsSection",icon:"💶",title:"Payments & verification",caption:"Review transfers and manage receiving details"}
     ]);
     if(heading?.nextSibling)root.insertBefore(navbar,heading.nextSibling);
     else root.insertBefore(navbar,root.firstChild);
@@ -126,6 +127,8 @@
     move(chat,conversation);
     const safety=buildSection(root,"pehAdminSafety","05 / SAFETY","Safety reports & conduct","Review personal-information requests, private payments, threats and other reports.");
     move(safety,safeguard);
+    const payments=buildSection(root,"pehAdminPaymentsSection","06 / FINANCE","Payments & verification","Review client transfers, verify receipts and manage SEPA and Wise-to-Grey receiving instructions.");
+    move(payments,$("pehAdminPaymentsPanel"));
   }
   try{client();writer();admin();}
   catch(err){
