@@ -174,12 +174,15 @@ grant execute on function public.peh_admin_review_payment(uuid, text, text) to a
 insert into public.peh_payment_settings
   (payment_method, enabled, display_name, instructions, supported_currencies)
 values
-  ('sepa_bank_transfer', false, 'EUR / SEPA Bank Transfer',
-   'PEH administrator: enter verified beneficiary and bank instructions before enabling this method.',
+  ('sepa_transfer', false, 'EUR / SEPA Bank Transfer',
+   'PEH administrator: enter verified SEPA beneficiary and bank instructions before enabling this method.',
    array['EUR']::text[]),
-  ('wise_to_grey_eur', false, 'Wise-to-Grey EUR Transfer',
-   'PEH administrator: enter verified Grey receiving-account instructions before enabling this method.',
+  ('wise_bank_transfer', false, 'Wise-to-Grey EUR Transfer',
+   'PEH administrator: enter verified Grey EUR receiving-account instructions before enabling this method.',
    array['EUR']::text[])
-on conflict (payment_method) do nothing;
+on conflict (payment_method) do update
+set display_name = excluded.display_name,
+    instructions = excluded.instructions,
+    supported_currencies = excluded.supported_currencies;
 
 commit;
