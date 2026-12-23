@@ -297,7 +297,26 @@
       settingsPanel.append(node("p", { class: "muted" }, "Manage the approved receiving instructions and supported currencies. Keep account details accurate before enabling a method."));
       settingsPanel.append(node("div", { id: "pehAdminPaymentSettings" }, "Administrator access required."));
       panel.append(settingsPanel);
-      adminStatus.insertAdjacentElement("afterend", panel);
+      const financeSection = $("pehAdminPaymentsSection");
+      const financeContent = financeSection?.querySelector(".peh-workspace-section-content");
+      if (financeContent) {
+        financeContent.append(panel);
+      } else {
+        const adminRoot = $("admin")?.querySelector(".container");
+        if (adminRoot) {
+          const section = node("section", { class: "peh-workspace-section", id: "pehAdminPaymentsSection" });
+          const heading = node("div", { class: "peh-workspace-section-heading" });
+          heading.append(node("span", { class: "peh-section-eyebrow" }, "06 / FINANCE"));
+          heading.append(node("h3", {}, "Payments & verification"));
+          heading.append(node("p", {}, "Review client transfers, verify receipts and manage SEPA and Wise-to-Grey receiving instructions."));
+          const content = node("div", { class: "peh-workspace-section-content" });
+          content.append(panel);
+          section.append(heading, content);
+          adminRoot.append(section);
+        } else {
+          adminStatus.insertAdjacentElement("afterend", panel);
+        }
+      }
     }
     if (typeof supabase !== "undefined" && supabase) {
       supabase.auth.onAuthStateChange(() => { setTimeout(refresh, 0); });
