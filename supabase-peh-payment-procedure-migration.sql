@@ -154,4 +154,17 @@ $$;
 revoke all on function public.peh_admin_review_payment(uuid, text, text) from public, anon;
 grant execute on function public.peh_admin_review_payment(uuid, text, text) to authenticated;
 
+-- Seed the two agreed PEH methods as disabled placeholders.
+-- An administrator must enter/confirm beneficiary details before enabling.
+insert into public.peh_payment_settings
+  (payment_method, enabled, display_name, instructions, supported_currencies)
+values
+  ('sepa_bank_transfer', false, 'EUR / SEPA Bank Transfer',
+   'PEH administrator: enter verified beneficiary and bank instructions before enabling this method.',
+   array['EUR']::text[]),
+  ('wise_to_grey_eur', false, 'Wise-to-Grey EUR Transfer',
+   'PEH administrator: enter verified Grey receiving-account instructions before enabling this method.',
+   array['EUR']::text[])
+on conflict (payment_method) do nothing;
+
 commit;
