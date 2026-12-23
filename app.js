@@ -343,7 +343,7 @@ $("requestForm").addEventListener("submit",async e=>{
   }
 });
 
-const ADMIN_STATUSES=["submitted","quoted","awaiting_payment","assigned","in_progress","review","delivered","cancelled"];
+const ADMIN_STATUSES=["submitted","quoted","awaiting_payment","paid","assigned","in_progress","review","delivered","cancelled"];
 let adminRecords=[];
 function adminOrderMarkup(o){
   const statusOpts=ADMIN_STATUSES.map(st=>'<option value="'+st+'"'+(o.status===st?' selected':'')+'>'+st.replaceAll("_"," ")+'</option>').join("");
