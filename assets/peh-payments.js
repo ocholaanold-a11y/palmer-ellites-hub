@@ -64,11 +64,20 @@
         const existing = (payments || []).filter(p => p.order_id === order.id);
         existing.forEach(p => card.append(node("p", { class: "muted" }, "Payment submitted: " + p.payment_method + " · " + p.payment_status)));
         if (!existing.some(p => ["submitted", "pending", "verified"].includes(p.payment_status))) {
+          if (!(methods || []).some(m => !Array.isArray(m.supported_currencies) || m.supported_currencies.length === 0 || m.supported_currencies.includes(order.requested_currency))) {
+            card.append(node("p", { class: "form-status feedback-error" }, "No enabled PEH payment method currently supports " + order.requested_currency + ". Please contact PEH administration."));
+            host.append(card);
+            return;
+          }
           const form = node("form", { class: "peh-payment-form" });
+          const eligibleMethods = (methods || []).filter(m =>
+            !Array.isArray(m.supported_currencies) || m.supported_currencies.length === 0 ||
+            m.supported_currencies.includes(order.requested_currency)
+          );
           const methodLabel = node("label", {}, "Payment method");
           const methodSelect = node("select", { required: "required" });
           methodSelect.append(node("option", { value: "" }, "Choose a payment method"));
-          (methods || []).forEach(m => methodSelect.append(node("option", { value: m.payment_method }, m.display_name)));
+          eligibleMethods.forEach(m => methodSelect.append(node("option", { value: m.payment_method }, m.display_name)));
           methodLabel.append(methodSelect);
           const instruction = node("div", { class: "form-status", "aria-live": "polite" }, "Select a payment method to view its instructions.");
           methodSelect.addEventListener("change", () => {
