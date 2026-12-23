@@ -197,6 +197,77 @@
       host.append(card);
     }
   }
+  async function loadAdminPaymentSettings() {
+    if (typeof supabase === "undefined" || !supabase || !currentAdmin) return;
+    const host = $("pehAdminPaymentSettings");
+    if (!host) return;
+    const { data: rows, error } = await supabase.from("peh_payment_settings").select("payment_method,enabled,display_name,instructions,account_holder,bank_name,iban,bic_swift,payment_link_url,supported_currencies").order("display_name");
+    if (error) { host.textContent = "Unable to load payment settings: " + error.message; return; }
+    host.replaceChildren();
+    (rows || []).forEach(row => {
+      const form = node("form", { class: "peh-payment-form" });
+      const title = node("h4", {}, row.display_name + " (" + row.payment_method + ")");
+      const enabledLabel = node("label", { class: "check" }, "Enabled for clients");
+      const enabled = node("input", { type: "checkbox" });
+      enabled.checked = Boolean(row.enabled);
+      enabledLabel.prepend(enabled);
+      const fields = [
+        ["Display name", "display_name", row.display_name, "text"],
+        ["Instructions", "instructions", row.instructions || "", "textarea"],
+        ["Account holder", "account_holder", row.account_holder || "", "text"],
+        ["Bank name", "bank_name", row.bank_name || "", "text"],
+        ["IBAN", "iban", row.iban || "", "text"],
+        ["BIC / SWIFT", "bic_swift", row.bic_swift || "", "text"],
+        ["Payment link URL (optional)", "payment_link_url", row.payment_link_url || "", "url"],
+        ["Supported currencies (comma-separated)", "supported_currencies", (row.supported_currencies || []).join(", "), "text"]
+      ];
+      const controls = {};
+      fields.forEach(([label, key, value, type]) => {
+        const wrap = node("label", {}, label);
+        const input = type === "textarea" ? node("textarea", { rows: "3", maxlength: "2000" }) : node("input", { type, maxlength: "500" });
+        input.value = value;
+        controls[key] = input;
+        wrap.append(input);
+        form.append(wrap);
+      });
+      const save = node("button", { type: "submit", class: "button primary" }, "Save payment method");
+      const status = node("p", { class: "form-status", role: "status" });
+      form.prepend(title, enabledLabel);
+      form.append(save, status);
+      form.addEventListener("submit", async e => {
+        e.preventDefault();
+        save.disabled = true;
+        const currencies = controls.supported_currencies.value.split(",").map(x => x.trim().toUpperCase()).filter(Boolean);
+        if (currencies.some(x => !/^[A-Z]{3}$/.test(x))) {
+          message(status, "Enter currency codes such as EUR, USD, or GBP.", true);
+          save.disabled = false;
+          return;
+        }
+        const patch = {
+          enabled: enabled.checked,
+          display_name: controls.display_name.value.trim(),
+          instructions: controls.instructions.value.trim() || null,
+          account_holder: controls.account_holder.value.trim() || null,
+          bank_name: controls.bank_name.value.trim() || null,
+          iban: controls.iban.value.trim() || null,
+          bic_swift: controls.bic_swift.value.trim() || null,
+          payment_link_url: controls.payment_link_url.value.trim() || null,
+          supported_currencies: currencies,
+          updated_by: currentUser?.id || null,
+          updated_at: new Date().toISOString()
+        };
+        const { error: saveError } = await supabase.from("peh_payment_settings").update(patch).eq("payment_method", row.payment_method);
+        if (saveError) message(status, "Could not save settings: " + saveError.message, true);
+        else {
+          message(status, "Payment method settings saved.");
+          await loadClientPayments();
+        }
+        save.disabled = false;
+      });
+      host.append(form);
+    });
+    if (!rows?.length) host.append(node("p", {}, "No payment methods have been configured yet. Add the approved SEPA and Wise-to-Grey methods in Supabase before enabling client payments."));
+  }
   async function refresh() {
     if (typeof supabase === "undefined" || !supabase) return;
     const { data: { user } } = await supabase.auth.getUser();
@@ -207,7 +278,10 @@
       currentAdmin = Boolean(adminRow);
       await loadClientPayments();
     }
-    if (currentAdmin) await loadAdminPayments();
+    if (currentAdmin) {
+      await loadAdminPayments();
+      await loadAdminPaymentSettings();
+    }
   }
   function init() {
     addClientPanel();
@@ -217,6 +291,11 @@
       panel.append(node("h3", {}, "Payment verification"));
       panel.append(node("p", { class: "muted" }, "Verify funds against the actual receiving account before approving work."));
       panel.append(node("div", { id: "pehAdminPayments" }, "Sign in as an authorized administrator to view payment submissions."));
+      const settingsPanel = node("section", { class: "panel", id: "pehAdminPaymentSettingsPanel" });
+      settingsPanel.append(node("h3", {}, "Payment method settings"));
+      settingsPanel.append(node("p", { class: "muted" }, "Manage the approved receiving instructions and supported currencies. Keep account details accurate before enabling a method."));
+      settingsPanel.append(node("div", { id: "pehAdminPaymentSettings" }, "Administrator access required."));
+      panel.append(settingsPanel);
       adminStatus.insertAdjacentElement("afterend", panel);
     }
     if (typeof supabase !== "undefined" && supabase) {
