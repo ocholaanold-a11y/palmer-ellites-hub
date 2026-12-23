@@ -20,9 +20,24 @@ begin
   end loop;
 end $$;
 
-alter table public.peh_payments
-  add constraint peh_payments_status_check
-  check (payment_status in ('submitted', 'verified', 'rejected'));
+do $
+declare
+  v_statuses text[];
+begin
+  select coalesce(array_agg(distinct payment_status), array[]::text[])
+    into v_statuses
+  from public.peh_payments;
+
+  v_statuses := array(
+    select distinct x
+    from unnest(v_statuses || array['submitted', 'verified', 'rejected']::text[]) as t(x)
+  );
+
+  execute format(
+    'alter table public.peh_payments add constraint peh_payments_status_check check (payment_status = any (%L::text[]))',
+    v_statuses::text
+  );
+end $;
 
 -- A client may only create a payment for their own order, and the quoted
 -- amount/currency are copied from the order, not trusted from the browser.
